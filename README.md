@@ -73,6 +73,10 @@ On **Add another song** (`/?add=song`) visitors can add songs that are not in th
 the API where the words are published and shows the links. Visitors paste the words themselves. The
 words stay in their browser and are never sent to a server.
 
+Visitors can edit the slides in the preview. Every change is written back into the words box, which
+is the only copy of the song. The rules are in `lib/slide-edits.ts`. Hymns from the book can't be
+edited on the site.
+
 The search needs `FIRECRAWL_API_KEY` in the **API's** settings. Without it, visitors are offered a
 Google search instead. Each visitor can search 6 times a minute.
 

@@ -45,7 +45,7 @@ test("does not lose words or take lyrics for headings", () => {
 test("splits long parts into even slides", () => {
   expect(toSlides("1\n2\n3\n4\n5", 4)).toEqual(["1\n2\n3", "4\n5"]);
   expect(toSlides("1\n2\n\n3", 4)).toEqual(["1\n2", "3"]);
-  expect(toSlides("1\n2\n\n3")).toEqual(["1\n2\n\n3"]);
+  expect(toSlides("1\n2\n3\n\n4")).toEqual(["1\n2\n3", "4"]);
 });
 
 const song = {

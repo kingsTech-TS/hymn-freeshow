@@ -146,6 +146,11 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
             <code>Chorus</code> on a line of its own above it.
           </li>
           <li>
+            To change a slide, choose it. You can edit its words, rename its part, move it, sing it
+            again or remove it. <strong>Add a slide</strong> is below the last one, and{" "}
+            <strong>Undo</strong> takes back your last change.
+          </li>
+          <li>
             Choose <strong>Put it on the board</strong>. The song downloads in the same file as
             your hymns.
           </li>

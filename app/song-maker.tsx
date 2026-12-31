@@ -1,9 +1,22 @@
 "use client";
 
 import { type FormEvent, type ReactNode, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { SongLink } from "@/lib/find-song";
 import { newId, nextNumber, type OwnSong } from "@/lib/own-songs";
-import { parseSong, toSlides } from "@/lib/song-text";
+import {
+  addPart,
+  editSlide,
+  movePart,
+  removeSlide,
+  renamePart,
+  repeatPart,
+  slidesOf,
+  type SongSlide,
+  writeSong,
+} from "@/lib/slide-edits";
+import { type ParsedSong, parseSong } from "@/lib/song-text";
+import { SlideEditor } from "./slide-editor";
 
 type Props = {
   songs: OwnSong[];
@@ -18,6 +31,11 @@ type Found =
   | { state: "idle" | "searching" }
   | { state: "failed"; message: string }
   | { state: "done"; links: SongLink[] };
+
+/** The slide being changed, with what is typed so far. `slide` is null for a new one. */
+type OpenSlide = { slide: SongSlide | null; name: string; text: string };
+
+const isSame = (a: SongSlide, b: SongSlide) => a.at === b.at && a.part === b.part;
 
 const EMPTY = { title: "", artist: "", words: "", most: 4, copyright: "", ccli: "" };
 
@@ -35,17 +53,113 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
   const [draft, setDraft] = useState(EMPTY);
   const [editing, setEditing] = useState<OwnSong | null>(null);
   const [found, setFound] = useState<Found>({ state: "idle" });
+  const [open, setOpen] = useState<OpenSlide | null>(null);
+  /** The words before each slide change, for Undo. */
+  const [past, setPast] = useState<string[]>([]);
+  const preview = useRef<HTMLElement>(null);
   const top = useRef<HTMLHeadingElement>(null);
   const searches = useRef(0);
 
   const parsed = useMemo(() => parseSong(draft.words), [draft.words]);
-  const slides = parsed.order.flatMap((index) =>
-    toSlides(parsed.sections[index].text, draft.most).map((text, part) => ({
-      label: part === 0 ? parsed.sections[index].label : "",
-      text,
-    })),
-  );
+  const slides = useMemo(() => slidesOf(parsed, draft.most), [parsed, draft.most]);
   const change = (part: Partial<typeof EMPTY>) => setDraft((old) => ({ ...old, ...part }));
+
+  /** Writes a changed song into the words box and returns it as it reads there. */
+  const write = (song: ParsedSong): ParsedSong => {
+    const words = writeSong(song);
+    if (song === parsed || words === draft.words) return parsed;
+    setPast((old) => [...old, draft.words]);
+    change({ words });
+    return parseSong(words);
+  };
+
+  /** The song with what is typed in the open slide. */
+  const typed = (): ParsedSong => {
+    if (!open) return parsed;
+    if (!open.slide) return addPart(parsed, open.name, open.text);
+    return editSlide(renamePart(parsed, open.slide.index, open.name), draft.most, open.slide, open.text);
+  };
+
+  /** Keeps what is typed in the open slide, if one is open, and closes it. */
+  const commit = (): ParsedSong => {
+    const song = write(typed());
+    setOpen(null);
+    return song;
+  };
+
+  const show = (slide: SongSlide | undefined) =>
+    setOpen(slide ? { slide, name: slide.label, text: slide.text } : null);
+
+  /** Closes the editor and puts the keyboard back on a slide, or on "Add a slide". */
+  const closeOn = (at: number | undefined, part: number, close: () => void) => {
+    flushSync(close);
+    const find = (id: string) => preview.current?.querySelector<HTMLElement>(`[data-slide="${id}"]`);
+    (find(`${at}-${part}`) ?? find(`${at}-0`) ?? find("new"))?.focus();
+  };
+
+  const openSlide = (slide: SongSlide) => {
+    // Closing another slide can add or remove slides before this one.
+    const song = commit();
+    const was = open?.slide;
+    let { at, part } = slide;
+    if (was && song !== parsed) {
+      const count = (all: SongSlide[], place: number) => all.filter((s) => s.at === place).length;
+      const gone = song.order.length < parsed.order.length;
+      if (gone && at > was.at) at--;
+      else if (slide.index === was.index && part > was.part) {
+        part += count(slidesOf(song, draft.most), at) - count(slides, at);
+      }
+    }
+    show(slidesOf(song, draft.most).find((s) => s.at === at && s.part === part));
+  };
+
+  const done = () => {
+    const last = parsed.order.length;
+    closeOn(open?.slide?.at ?? last, open?.slide?.part ?? 0, commit);
+  };
+
+  const cancel = () => closeOn(open?.slide?.at, open?.slide?.part ?? 0, () => setOpen(null));
+
+  const move = (step: -1 | 1, button: HTMLElement) => {
+    if (!open?.slide) return;
+    if (!open.text.trim()) return done();
+    const { at, part } = open.slide;
+    const song = write(movePart(typed(), at, step));
+    flushSync(() =>
+      show(slidesOf(song, draft.most).find((s) => s.at === at + step && s.part === part)),
+    );
+    // Moving the editor on the page drops the keyboard focus.
+    if (button.matches(":disabled")) button.parentElement?.querySelector<HTMLElement>(":enabled")?.focus();
+    else button.focus();
+  };
+
+  const repeat = () => {
+    if (!open?.slide) return;
+    if (!open.text.trim()) return done();
+    const { at } = open.slide;
+    closeOn(parsed.order.length, 0, () => {
+      write(repeatPart(typed(), at));
+      setOpen(null);
+    });
+  };
+
+  const remove = () => {
+    if (!open?.slide) return;
+    const { slide } = open;
+    closeOn(slide.at, slide.part, () => {
+      write(removeSlide(parsed, draft.most, slide));
+      setOpen(null);
+    });
+  };
+
+  const undo = () => {
+    setOpen(null);
+    change({ words: past[past.length - 1] });
+    setPast(past.slice(0, -1));
+  };
+
+  const type = (part: { name?: string; text?: string }) =>
+    setOpen((old) => old && { ...old, ...part });
 
   const search = async () => {
     const mine = ++searches.current;
@@ -67,6 +181,8 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
   const reset = () => {
     searches.current++;
     setDraft(EMPTY);
+    setOpen(null);
+    setPast([]);
     setEditing(null);
     setFound({ state: "idle" });
   };
@@ -74,16 +190,19 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const button = (event.nativeEvent as SubmitEvent).submitter ?? event.currentTarget;
-    if (!draft.title.trim() || slides.length === 0) return;
+    // A slide left open is saved too.
+    const words = writeSong(typed());
+    const song = open ? parseSong(words) : parsed;
+    if (!draft.title.trim() || song.order.length === 0) return;
     onSave(
       {
         number: editing?.number ?? nextNumber(songs),
         title: draft.title.trim(),
         author: draft.artist.trim() || null,
-        ...parsed,
+        ...song,
         own: {
           id: editing?.own.id ?? newId(),
-          words: draft.words,
+          words: open ? words : draft.words,
           most: draft.most,
           copyright: draft.copyright.trim(),
           ccli: draft.ccli.trim(),
@@ -182,7 +301,11 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
               rows={12}
               maxLength={20_000}
               value={draft.words}
-              onChange={(event) => change({ words: event.target.value })}
+              onFocus={commit}
+              onChange={(event) => {
+                setPast([]);
+                change({ words: event.target.value });
+              }}
               placeholder={"Verse 1\nPaste the words here\n\nChorus\nLeave an empty line between parts"}
               className={`${input} py-2 leading-normal`}
             />
@@ -197,7 +320,10 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
           <Field label="Most lines on a slide">
             <select
               value={draft.most}
-              onChange={(event) => change({ most: Number(event.target.value) })}
+              onChange={(event) => {
+                commit();
+                change({ most: Number(event.target.value) });
+              }}
               className={`${input} h-12`}
             >
               {[2, 3, 4, 6, 8].map((lines) => (
@@ -205,7 +331,7 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
                   {lines} lines
                 </option>
               ))}
-              <option value={0}>Whole part</option>
+              <option value={0}>No limit</option>
             </select>
           </Field>
           <Field label="Copyright (optional)">
@@ -227,22 +353,87 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
           </Field>
         </div>
 
-        {slides.length > 0 && (
-          <section aria-label="Preview" className="mt-6">
-            <h3 className="font-semibold">
-              {slides.length === 1 ? "1 slide" : `${slides.length} slides`}, in the order you will
-              sing
-            </h3>
+        {(slides.length > 0 || past.length > 0 || open) && (
+          <section ref={preview} aria-label="Preview" className="mt-6">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div>
+                <h3 className="font-semibold">
+                  {slides.length === 1 ? "1 slide" : `${slides.length} slides`}, in the order you
+                  will sing
+                </h3>
+                <p className="text-muted">Choose a slide to edit it.</p>
+              </div>
+              {past.length > 0 && (
+                <button type="button" onClick={undo} className={plainButton}>
+                  Undo
+                </button>
+              )}
+            </div>
             <ol className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {slides.map((slide, i) => (
-                <li key={i} className="board-screen flex min-h-28 flex-col rounded text-white">
-                  <span className="min-h-7 px-2 pt-1 text-sm text-white/75">{slide.label}</span>
-                  <span className="grid flex-1 place-items-center px-2 pb-6 text-center text-sm leading-snug wrap-anywhere whitespace-pre-line">
-                    {slide.text}
-                  </span>
+              {slides.map((slide, i) =>
+                open?.slide && isSame(open.slide, slide) ? (
+                  <li key="open" className="col-span-full">
+                    <SlideEditor
+                      name={open.name}
+                      text={open.text}
+                      onChange={type}
+                      onDone={done}
+                      onCancel={cancel}
+                      slide={{
+                        times: parsed.order.filter((index) => index === slide.index).length,
+                        isFirst: slide.at === 0,
+                        isLast: slide.at === parsed.order.length - 1,
+                        onMove: move,
+                        onRepeat: repeat,
+                        onRemove: remove,
+                      }}
+                    />
+                  </li>
+                ) : (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      data-slide={`${slide.at}-${slide.part}`}
+                      aria-label={`Edit slide ${i + 1}, ${slide.label}`}
+                      onClick={() => openSlide(slide)}
+                      className="board-screen flex h-full min-h-28 w-full flex-col rounded text-white hover:outline-3 hover:outline-accent"
+                    >
+                      <span className="flex min-h-7 w-full justify-between gap-2 px-2 pt-1 text-left text-sm text-white/75">
+                        <span className="wrap-anywhere">{slide.part === 0 && slide.label}</span>
+                        <span className="underline underline-offset-2">Edit</span>
+                      </span>
+                      <span className="grid w-full flex-1 place-items-center px-2 pb-6 text-center text-sm leading-snug wrap-anywhere whitespace-pre-line">
+                        {slide.text}
+                      </span>
+                    </button>
+                  </li>
+                ),
+              )}
+              {open && !open.slide && (
+                <li key="open" className="col-span-full">
+                  <SlideEditor
+                    name={open.name}
+                    text={open.text}
+                    onChange={type}
+                    onDone={done}
+                    onCancel={cancel}
+                  />
                 </li>
-              ))}
+              )}
             </ol>
+            {(!open || open.slide) && (
+              <button
+                type="button"
+                data-slide="new"
+                onClick={() => {
+                  commit();
+                  setOpen({ slide: null, name: "Verse", text: "" });
+                }}
+                className={`${plainButton} mt-3`}
+              >
+                Add a slide
+              </button>
+            )}
           </section>
         )}
 

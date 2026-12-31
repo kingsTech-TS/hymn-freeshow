@@ -1,6 +1,6 @@
 import type { Hymn } from "./hymns";
 
-type Parsed = Pick<Hymn, "sections" | "order">;
+export type ParsedSong = Pick<Hymn, "sections" | "order">;
 
 const KINDS: [RegExp, string][] = [
   [/^(verse|stanza|v)$/, "Verse"],
@@ -24,7 +24,7 @@ const MOST_REPEATS = 8;
 
 type Heading = { label: string; times: number };
 
-function readHeading(line: string): Heading | null {
+export function readHeading(line: string): Heading | null {
   const bracketed = BRACKETS.exec(line);
   const inside = bracketed ? bracketed[1].split(/[:–—]| - /)[0].trim() : line;
   const plain = PLAIN.exec(inside);
@@ -49,9 +49,9 @@ const clean = (text: string) =>
     .trim();
 
 /** Reads pasted words into parts. A repeated part is kept once and sung again in `order`. */
-export function parseSong(input: string): Parsed {
+export function parseSong(input: string): ParsedSong {
   const text = clean(input);
-  const sections: Parsed["sections"] = [];
+  const sections: ParsedSong["sections"] = [];
   const order: number[] = [];
   if (!text) return { sections, order };
 
@@ -64,9 +64,12 @@ export function parseSong(input: string): Parsed {
       for (let n = 2; sections.some((s) => s.label === name); n++) {
         name = `${label.replace(/ \d+$/, "")} ${n}`;
       }
-      const same = sections.findIndex(
-        (s) => s.text === body && s.label.replace(/ \d+$/, "") === label.replace(/ \d+$/, ""),
-      );
+      // A heading used twice: the words may still be ones already kept under "Verse 2".
+      const base = label.replace(/ \d+$/, "");
+      const same =
+        name === label
+          ? -1
+          : sections.findIndex((s) => s.text === body && s.label.replace(/ \d+$/, "") === base);
       index = same >= 0 ? same : sections.push({ label: name, text: body }) - 1;
     }
     for (let i = 0; i < times; i++) order.push(index);
@@ -119,8 +122,8 @@ export function parseSong(input: string): Parsed {
  * An empty line always starts a new slide.
  */
 export function toSlides(text: string, most = 0): string[] {
-  if (!most) return [text];
   return text.split(/\n{2,}/).flatMap((block) => {
+    if (!most) return [block];
     const lines = block.split("\n");
     const size = Math.ceil(lines.length / Math.ceil(lines.length / most));
     const slides: string[] = [];
