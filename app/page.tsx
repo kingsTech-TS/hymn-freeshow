@@ -26,7 +26,7 @@ export default function Home() {
       <main className="flex-1">
         <HymnPicker />
       </main>
-      <section aria-labelledby="how" className="on-secondary px-4 pt-10 pb-24 sm:px-8 lg:pb-10">
+      <section aria-labelledby="how" className="on-secondary px-4 py-10 sm:px-8">
         <div className="mx-auto max-w-6xl">
           <h2 id="how" className="font-display text-2xl font-semibold">
             Adding the file to FreeShow
