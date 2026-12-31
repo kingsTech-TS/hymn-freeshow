@@ -1,5 +1,6 @@
 import type { Hymn } from "./hymns";
-import { backgroundOf, isGoogleFont, isPlain, type Look, shadowOf } from "./look";
+import type { Backdrop } from "./backdrop";
+import { backgroundOf, isGoogleFont, isPlain, type Look, shadowOf, textColor } from "./look";
 import { toSlides } from "./song-text";
 
 /*
@@ -36,14 +37,28 @@ type Slide = {
     style: string;
     align: string;
     textFit?: "shrinkToFit";
+    list?: { enabled: true; style: string };
     lines: { align: string; text: { value: string; style: string }[] }[];
   }[];
   children?: string[];
 };
 
 const textStyle = (look: Look) =>
-  `font-family: '${look.font}';font-size: ${look.size}px;color: ${look.color};` +
-  `text-shadow: ${shadowOf(look)};`;
+  Object.entries({
+    "font-family": `'${look.font}'`,
+    "font-size": `${look.size}px`,
+    ...(look.bold && { "font-weight": "bold" }),
+    color: textColor(look),
+    "line-height": `${look.lineHeight}em`,
+    ...(look.letterSpacing && { "letter-spacing": `${look.letterSpacing}px` }),
+    ...(look.outline && {
+      "-webkit-text-stroke-width": `${look.outline}px`,
+      "-webkit-text-stroke-color": look.outlineColor,
+    }),
+    "text-shadow": shadowOf(look),
+  })
+    .map(([name, value]) => `${name}: ${value};`)
+    .join("");
 
 /** `look` is null when FreeShow's own template decides. */
 const toSlide = (text: string, look: Look | null): Slide => ({
@@ -56,16 +71,20 @@ const toSlide = (text: string, look: Look | null): Slide => ({
     {
       type: "text",
       style: TEXT_BOX,
-      align: "",
+      align: look ? `align-items: ${look.vertical};` : "",
       ...(look && { textFit: "shrinkToFit" }),
+      ...(look && look.list !== "none" && { list: { enabled: true, style: look.list } }),
       lines: text
         .split("\n")
-        .map((value) => ({ align: "", text: [{ value, style: look ? textStyle(look) : "" }] })),
+        .map((value) => ({
+          align: look ? `text-align: ${look.align};` : "",
+          text: [{ value, style: look ? textStyle(look) : "" }],
+        })),
     },
   ],
 });
 
-function toShow(hymn: Hymn, created: number, look: Look | null) {
+function toShow(hymn: Hymn, created: number, look: Look | null, backdrop?: Backdrop | null) {
   const id = showId(hymn);
   const slideId = (index: number) => `${id}-s${index + 1}`;
   const layoutId = `${id}-layout`;
@@ -108,18 +127,33 @@ function toShow(hymn: Hymn, created: number, look: Look | null) {
       [layoutId]: {
         name: "Default",
         notes: "",
-        slides: hymn.order.map((index) => ({ id: slideId(index) })),
+        slides: hymn.order.map((index, at) => ({
+          id: slideId(index),
+          // FreeShow keeps a background on until a later slide changes it.
+          ...(backdrop && at === 0 && { background: "backdrop" }),
+        })),
       },
     },
-    media: {},
+    media: backdrop
+      ? {
+          backdrop: {
+            name: "Background",
+            path: backdrop.path,
+            type: backdrop.type,
+            loop: true,
+            muted: true,
+          },
+        }
+      : {},
   };
 }
 
 export function toProject(
   name: string,
   hymns: Hymn[],
-  options: { listSongs: boolean; look: Look },
+  options: { listSongs: boolean; look: Look; backdrop?: Backdrop | null },
 ) {
+  const { backdrop } = options;
   const look = isPlain(options.look) ? null : options.look;
   const now = Date.now();
   return {
@@ -134,8 +168,32 @@ export function toProject(
         : [{ id: "sss-note", type: "section", name: "The hymns are in the Shows tab", notes: "" }],
     },
     categories: { song: { name: "Songs", icon: "song" } },
-    shows: Object.fromEntries(hymns.map((hymn) => [showId(hymn), toShow(hymn, now, look)])),
+    shows: Object.fromEntries(hymns.map((hymn) => [showId(hymn), toShow(hymn, now, look, backdrop)])),
+    ...(backdrop && {
+      // The files that travel with the project. See `toZip`.
+      files: [backdrop.path],
+      media: {
+        [backdrop.path]: {
+          fit: "cover",
+          videoType: "background",
+          ...(options.look.dim > 0 && { filter: `brightness(${1 - options.look.dim / 100})` }),
+        },
+      },
+    }),
   };
+}
+
+/**
+ * A project with its background, as FreeShow packs them: a zip of data.json and the files.
+ * On import FreeShow saves each file to its own folder and corrects the paths in data.json.
+ */
+export async function toZip(project: object, { path, file }: Backdrop) {
+  const { strToU8, zipSync } = await import("fflate");
+  return zipSync({
+    "data.json": strToU8(JSON.stringify(project)),
+    // Pictures and videos are compressed already.
+    [path.split("/").pop()!]: [new Uint8Array(await file.arrayBuffer()), { level: 0 }],
+  });
 }
 
 export function fileName(name: string): string {

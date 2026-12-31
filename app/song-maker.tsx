@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { SongLink } from "@/lib/find-song";
-import { backgroundOf, isPlain, type Look } from "@/lib/look";
+import { backgroundOf, isPlain, type Look, textColor } from "@/lib/look";
 import { newId, nextNumber, type OwnSong } from "@/lib/own-songs";
 import {
   addPart,
@@ -17,12 +17,14 @@ import {
   writeSong,
 } from "@/lib/slide-edits";
 import { type ParsedSong, parseSong } from "@/lib/song-text";
+import type { ShownBackdrop } from "./look-dialog";
 import { cssFont } from "./look-fonts";
 import { SlideEditor } from "./slide-editor";
 
 type Props = {
   songs: OwnSong[];
   look: Look;
+  backdrop: ShownBackdrop | null;
   onDesign: () => void;
   isChosen: (number: number) => boolean;
   /** Keeps a new or changed song. A new one goes on the board, flying from the button. */
@@ -53,7 +55,7 @@ const input = "mt-1 w-full rounded border-2 border-secondary bg-main px-3 text-l
 const plainButton =
   "min-h-11 rounded border-2 border-secondary px-4 font-semibold hover:bg-secondary hover:text-white";
 
-export function SongMaker({ songs, look, onDesign, isChosen, onSave, onToggle, onDelete }: Props) {
+export function SongMaker({ songs, look, backdrop, onDesign, isChosen, onSave, onToggle, onDelete }: Props) {
   const [draft, setDraft] = useState(EMPTY);
   const [editing, setEditing] = useState<OwnSong | null>(null);
   const [found, setFound] = useState<Found>({ state: "idle" });
@@ -162,9 +164,19 @@ export function SongMaker({ songs, look, onDesign, isChosen, onSave, onToggle, o
     setPast(past.slice(0, -1));
   };
 
-  const design = isPlain(look)
-    ? undefined
-    : { background: backgroundOf(look), color: look.color, fontFamily: cssFont(look.font) };
+  const shade = `rgb(0 0 0 / ${look.dim / 100})`;
+  const design =
+    isPlain(look) && !backdrop
+      ? undefined
+      : {
+          background:
+            backdrop?.type === "image"
+              ? `linear-gradient(${shade}, ${shade}), url(${backdrop.url}) center / cover`
+              : backgroundOf(look),
+          color: textColor(look),
+          fontFamily: cssFont(look.font),
+          fontWeight: look.bold ? "bold" : undefined,
+        };
 
   const type = (part: { name?: string; text?: string }) =>
     setOpen((old) => old && { ...old, ...part });
@@ -416,7 +428,8 @@ export function SongMaker({ songs, look, onDesign, isChosen, onSave, onToggle, o
                         <span className="wrap-anywhere">{slide.part === 0 && slide.label}</span>
                         <span className="underline underline-offset-2">Edit</span>
                       </span>
-                      <span className="grid w-full flex-1 place-items-center px-2 pb-6 text-center text-sm leading-snug wrap-anywhere whitespace-pre-line">
+                      <span style={{ textAlign: look.align }}
+                        className="grid w-full flex-1 items-center px-2 pb-6 text-sm leading-snug wrap-anywhere whitespace-pre-line">
                         {slide.text}
                       </span>
                     </button>

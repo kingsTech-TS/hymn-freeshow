@@ -82,9 +82,13 @@ Google search instead. Each visitor can search 6 times a minute.
 
 ## Slide design
 
-Visitors can set the font, size, text colour and background of the slides. One design is used for
-the whole file and is kept in the browser. The rules are in `lib/look.ts`, and the fonts offered are
+Visitors can set the text, outline, shadow and background of the slides. One design is used for the
+whole file and is kept in the browser. The rules are in `lib/look.ts`, and the fonts offered are
 in its `FONTS` list. A new Google font also needs an entry in `app/look-fonts.ts` for the preview.
+
+A background picture or video (`lib/backdrop.ts`) is kept in the browser's IndexedDB and is never
+sent to a server. The download is then a zip, still named `.project`, holding `data.json` and the
+file. FreeShow unpacks it to its own folder when it imports.
 
 Songs with a design are written with no template, because FreeShow applies a song's template each
 time it opens and would undo the design. A template on the Songs category, on a slide group or in

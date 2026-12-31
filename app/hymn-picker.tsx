@@ -4,7 +4,8 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
-import { fileName, toProject } from "@/lib/freeshow";
+import { type Backdrop, loadBackdrop, saveBackdrop } from "@/lib/backdrop";
+import { fileName, toProject, toZip } from "@/lib/freeshow";
 import type { Hymn } from "@/lib/hymns";
 import { type Look, parseLook } from "@/lib/look";
 import { type OwnSong, parseSaved } from "@/lib/own-songs";
@@ -14,7 +15,7 @@ import { Count } from "./count";
 import { useFlights } from "./flights";
 import { HymnBoard } from "./hymn-board";
 import { LoadingBoard } from "./loading-board";
-import { LookDialog } from "./look-dialog";
+import { LookDialog, type ShownBackdrop } from "./look-dialog";
 import { Pager } from "./pager";
 import { PocketBoard } from "./pocket-board";
 import { SongMaker } from "./song-maker";
@@ -111,11 +112,20 @@ function nextSunday(): string {
   return `Sunday ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`;
 }
 
-function download(name: string, hymns: Hymn[], listSongs: boolean, look: Look) {
-  const project = toProject(name, hymns, { listSongs, look });
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(project)], { type: "application/json" }),
-  );
+async function download(
+  name: string,
+  hymns: Hymn[],
+  options: { listSongs: boolean; look: Look; backdrop: Backdrop | null },
+) {
+  const project = toProject(name, hymns, options);
+  const content = options.backdrop
+    ? await toZip(project, options.backdrop).catch(() => null)
+    : JSON.stringify(project);
+  if (!content) {
+    window.alert("The file could not be made. Try a smaller background picture or video.");
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([content], { type: "application/octet-stream" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName(name);
@@ -150,6 +160,7 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
   const [numbers, setNumbers] = useState(savedNumbers);
   const [songs, setSongs] = useState(savedSongs);
   const [look, setLook] = useState(savedLook);
+  const [backdrop, setBackdrop] = useState<ShownBackdrop | null>(null);
   const lookDialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(nextSunday);
   const [view, setView] = useState(() => readView(window.location.search));
@@ -182,6 +193,17 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
       // As above.
     }
   }, [look]);
+
+  const showBackdrop = (next: Backdrop | null) =>
+    setBackdrop(next && { ...next, url: URL.createObjectURL(next.file) });
+
+  useEffect(() => {
+    loadBackdrop().then((saved) => saved && showBackdrop(saved));
+  }, []);
+
+  useEffect(() => () => {
+    if (backdrop) URL.revokeObjectURL(backdrop.url);
+  }, [backdrop]);
 
   // The browser's Back and Forward buttons move between pages of hymns.
   useEffect(() => {
@@ -268,7 +290,7 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     onRemove: remove,
     onClear: () => setNumbers([]),
     onDesign: openLook,
-    onDownload: () => download(name.trim() || "Hymns", chosen, true, look),
+    onDownload: () => download(name.trim() || "Hymns", chosen, { listSongs: true, look, backdrop }),
   };
 
   return (
@@ -295,6 +317,7 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
               <SongMaker
                 songs={songs}
                 look={look}
+                backdrop={backdrop}
                 onDesign={openLook}
                 isChosen={(number) => isChosen.has(number)}
                 onSave={saveSong}
@@ -319,7 +342,9 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
               <button
                 type="button"
                 className="min-h-11 font-semibold underline decoration-accent decoration-2 underline-offset-4"
-                onClick={() => download("Sacred Songs and Solos", hymns, false, look)}
+                onClick={() =>
+                  download("Sacred Songs and Solos", hymns, { listSongs: false, look, backdrop })
+                }
               >
                 Download all {total}
               </button>
@@ -385,7 +410,17 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
         <HymnBoard {...board} className="flex" />
       </PocketBoard>
       {cards}
-      <LookDialog ref={lookDialog} look={look} onLook={setLook} sample={chosen[0] ?? hymns[0]} />
+      <LookDialog
+        ref={lookDialog}
+        look={look}
+        onLook={setLook}
+        backdrop={backdrop}
+        onBackdrop={(next) => {
+          showBackdrop(next);
+          saveBackdrop(next);
+        }}
+        sample={chosen[0] ?? hymns[0]}
+      />
     </>
   );
 }

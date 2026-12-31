@@ -2,9 +2,9 @@ import { Lora, Merriweather, Montserrat, Poppins } from "next/font/google";
 
 // Loaded only when a slide in the page uses them.
 const montserrat = Montserrat({ subsets: ["latin"], preload: false });
-const poppins = Poppins({ weight: "400", subsets: ["latin"], preload: false });
+const poppins = Poppins({ weight: ["400", "700"], subsets: ["latin"], preload: false });
 const lora = Lora({ subsets: ["latin"], preload: false });
-const merriweather = Merriweather({ weight: "400", subsets: ["latin"], preload: false });
+const merriweather = Merriweather({ weight: ["400", "700"], subsets: ["latin"], preload: false });
 
 const GOOGLE: Record<string, string> = {
   Montserrat: montserrat.style.fontFamily,

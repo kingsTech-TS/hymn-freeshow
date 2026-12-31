@@ -169,7 +169,7 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
   },
   {
     id: "design",
-    title: "Choose the font and colours",
+    title: "Choose how the slides look",
     body: (
       <>
         <ol>
@@ -177,8 +177,11 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
             Choose <strong>Slide design</strong> above the hymn list or on your board.
           </li>
           <li>
-            Set the font, font size, text colour and background. The background can fade into a
-            second colour. The slide at the top shows the result.
+            Set the text, outline, shadow and background. The slide in the panel shows the result.
+          </li>
+          <li>
+            To put a picture or video behind the words, choose it under{" "}
+            <strong>Background</strong>. If the words are hard to read, darken it.
           </li>
           <li>
             Choose <strong>Done</strong>, then download and import your file as usual.
@@ -187,6 +190,10 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
         <p>
           The design goes on every song in the file. To change songs you have already imported,
           download and import them again.
+        </p>
+        <p>
+          A picture or video travels inside the file you download, and FreeShow saves its own copy when
+          you import it. Use only one you have permission to show.
         </p>
         <p>
           Fonts marked “needs internet” are fetched by FreeShow from Google. For a computer that
