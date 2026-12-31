@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { type Ref, useId } from "react";
 import type { Hymn } from "@/lib/hymns";
+import { songName } from "@/lib/own-songs";
 import { BoardScreen } from "./board-screen";
 import { Count } from "./count";
 import { NumberCards } from "./number-cards";
@@ -78,7 +79,7 @@ export function HymnBoard({
                 className="mb-1 line-clamp-2 min-w-0 flex-1 self-center text-base leading-tight"
                 title={hymn.title}
               >
-                <span className="sr-only">{hymn.number}, </span>
+                {!hymn.own && <span className="sr-only">{hymn.number}, </span>}
                 {hymn.title}
               </span>
               <span className="flex flex-none">
@@ -87,7 +88,7 @@ export function HymnBoard({
                   className={iconButton}
                   disabled={index === 0}
                   onClick={() => onMove(index, -1)}
-                  aria-label={`Move hymn ${hymn.number} up`}
+                  aria-label={`Move ${songName(hymn)} up`}
                 >
                   ↑
                 </button>
@@ -96,7 +97,7 @@ export function HymnBoard({
                   className={iconButton}
                   disabled={index === chosen.length - 1}
                   onClick={() => onMove(index, 1)}
-                  aria-label={`Move hymn ${hymn.number} down`}
+                  aria-label={`Move ${songName(hymn)} down`}
                 >
                   ↓
                 </button>
@@ -104,7 +105,7 @@ export function HymnBoard({
                   type="button"
                   className={iconButton}
                   onClick={() => onRemove(hymn.number)}
-                  aria-label={`Remove hymn ${hymn.number}`}
+                  aria-label={`Remove ${songName(hymn)}`}
                 >
                   ×
                 </button>
@@ -132,7 +133,8 @@ export function HymnBoard({
             onClick={onDownload}
             className="mt-3 min-h-12 w-full rounded border border-white/50 bg-accent px-4 text-lg font-semibold text-white hover:bg-accent-deep"
           >
-            Download <Count value={chosen.length} /> {chosen.length === 1 ? "hymn" : "hymns"}
+            Download <Count value={chosen.length} /> {chosen.some((song) => song.own) ? "song" : "hymn"}
+            {chosen.length === 1 ? "" : "s"}
           </button>
           <button
             type="button"

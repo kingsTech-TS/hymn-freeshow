@@ -5,6 +5,16 @@ export type Hymn = {
   author: string | null;
   sections: { label: string; text: string }[];
   order: number[];
+  /** Only for a song the visitor added: its number is then below zero. */
+  own?: {
+    id: string;
+    /** The words as they were pasted, for changing them later. */
+    words: string;
+    /** Most lines on a slide; 0 = no limit. */
+    most: number;
+    copyright: string;
+    ccli: string;
+  };
 };
 
 type FeedItem = { id: string; title: string; artist?: string; lyrics?: string };

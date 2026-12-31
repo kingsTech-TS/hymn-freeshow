@@ -6,15 +6,19 @@ import { flushSync } from "react-dom";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
 import { fileName, toProject } from "@/lib/freeshow";
 import type { Hymn } from "@/lib/hymns";
-import { PAGE_SIZE, pageCount, readView, viewHref } from "@/lib/pages";
+import { type OwnSong, parseSaved } from "@/lib/own-songs";
+import { PAGE_SIZE, pageCount, readView, type View, viewHref } from "@/lib/pages";
 import { buildIndex, search } from "@/lib/search";
 import { Count } from "./count";
 import { useFlights } from "./flights";
 import { HymnBoard } from "./hymn-board";
+import { LoadingBoard } from "./loading-board";
 import { Pager } from "./pager";
 import { PocketBoard } from "./pocket-board";
+import { SongMaker } from "./song-maker";
 
 const STORAGE_KEY = "chosen-hymns";
+const SONGS_KEY = "own-songs";
 
 type Load = { state: "loading" } | { state: "failed" } | { state: "ready"; hymns: Hymn[] };
 
@@ -39,9 +43,7 @@ export function HymnPicker() {
     return (
       <>
         <SearchBand />
-        <p role="status" className="px-4 py-16 text-center text-lg">
-          Loading the hymns. This can take up to a minute.
-        </p>
+        <LoadingBoard />
       </>
     );
   }
@@ -77,6 +79,14 @@ function savedNumbers(): number[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
     return Array.isArray(saved) ? [...new Set(saved.filter((n) => Number.isInteger(n)))] : [];
+  } catch {
+    return [];
+  }
+}
+
+function savedSongs(): OwnSong[] {
+  try {
+    return parseSaved(localStorage.getItem(SONGS_KEY));
   } catch {
     return [];
   }
@@ -127,6 +137,7 @@ function SearchBand({ query, onQuery }: { query?: string; onQuery?: (query: stri
 // Rendered only in the browser, after the hymns arrive, so it may read localStorage and the address.
 function Picker({ hymns }: { hymns: Hymn[] }) {
   const [numbers, setNumbers] = useState(savedNumbers);
+  const [songs, setSongs] = useState(savedSongs);
   const [name, setName] = useState(nextSunday);
   const [view, setView] = useState(() => readView(window.location.search));
   const [open, setOpen] = useState<number | null>(null);
@@ -143,6 +154,14 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     }
   }, [numbers]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(SONGS_KEY, JSON.stringify(songs));
+    } catch {
+      // As above.
+    }
+  }, [songs]);
+
   // The browser's Back and Forward buttons move between pages of hymns.
   useEffect(() => {
     const onBack = () => setView(readView(window.location.search));
@@ -150,7 +169,10 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     return () => window.removeEventListener("popstate", onBack);
   }, []);
 
-  const byNumber = useMemo(() => new Map(hymns.map((h) => [h.number, h])), [hymns]);
+  const byNumber = useMemo(
+    () => new Map<number, Hymn>([...hymns, ...songs].map((h) => [h.number, h])),
+    [hymns, songs],
+  );
   const index = useMemo(() => buildIndex(hymns), [hymns]);
   const query = useDeferredValue(view.query);
   const results = useMemo(() => search(index, query), [index, query]);
@@ -169,11 +191,13 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     setView(next);
     window.history.replaceState(null, "", viewHref(next));
   };
-  const goTo = (target: number) => {
-    const next = { query: view.query, page: target };
+  const show = (next: View) => {
     setView(next);
     setOpen(null);
     window.history.pushState(null, "", viewHref(next));
+  };
+  const goTo = (target: number) => {
+    show({ query: view.query, page: target });
     listTop.current?.scrollIntoView();
     listTop.current?.focus({ preventScroll: true });
   };
@@ -192,6 +216,19 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     if (list) list.scrollTop = list.scrollHeight;
     const place = deskBoard.current?.querySelector<HTMLElement>(`[data-card="${number}"]`);
     launch(number, button, place ?? null, 0.9);
+  };
+  const saveSong = (song: OwnSong, button: HTMLElement) => {
+    const isNew = !byNumber.has(song.number);
+    flushSync(() =>
+      setSongs((all) =>
+        isNew ? [...all, song] : all.map((old) => (old.number === song.number ? song : old)),
+      ),
+    );
+    if (isNew) addFrom(song.number, button);
+  };
+  const deleteSong = (number: number) => {
+    remove(number);
+    setSongs((all) => all.filter((song) => song.number !== number));
   };
   const move = (from: number, step: -1 | 1) => {
     const order = chosen.map((h) => h.number);
@@ -222,6 +259,25 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
             aria-label="Hymns"
             className="min-w-0 scroll-mt-4 focus:outline-none"
           >
+            <nav aria-label="Songs" className="mb-2 flex gap-6 border-b border-line text-lg font-semibold">
+              <ViewTab view={{ query: "", page: 1 }} current={!view.adding} onShow={show}>
+                Hymn book
+              </ViewTab>
+              <ViewTab view={{ query: "", page: 1, adding: true }} current={!!view.adding} onShow={show}>
+                Add another song
+              </ViewTab>
+            </nav>
+            {/* Hidden, not removed, so a half-written song is still there on return. */}
+            <div hidden={!view.adding}>
+              <SongMaker
+                songs={songs}
+                isChosen={(number) => isChosen.has(number)}
+                onSave={saveSong}
+                onToggle={addFrom}
+                onDelete={deleteSong}
+              />
+            </div>
+            <div hidden={view.adding}>
             <div className="flex flex-wrap items-center justify-between gap-x-6">
               <p role="status" className="text-muted">
                 {results.length > 0 && `${format(first + 1)} to ${format(first + shown.length)} of `}
@@ -239,7 +295,14 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
             {results.length === 0 ? (
               <p className="border-t border-line py-10 text-lg">
                 No hymn matches “{query.trim()}”. Try fewer words. Some hymns in the book are not
-                here because their copyright is not settled.
+                here because their copyright is not settled.{" "}
+                <button
+                  type="button"
+                  className="underline decoration-accent decoration-2 underline-offset-4"
+                  onClick={() => show({ query: "", page: 1, adding: true })}
+                >
+                  Add it as another song
+                </button>
               </p>
             ) : (
               <motion.ul
@@ -267,6 +330,7 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
               hrefFor={(target) => viewHref({ query: view.query, page: target })}
               onPage={goTo}
             />
+            </div>
           </section>
 
           <HymnBoard
@@ -288,6 +352,32 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
       </PocketBoard>
       {cards}
     </>
+  );
+}
+
+type TabProps = {
+  view: View;
+  current: boolean;
+  onShow: (view: View) => void;
+  children: ReactNode;
+};
+
+function ViewTab({ view, current, onShow, children }: TabProps) {
+  return (
+    <a
+      href={viewHref(view)}
+      aria-current={current ? "page" : undefined}
+      onClick={(event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (!current) onShow(view);
+      }}
+      className={`-mb-px flex min-h-12 items-center border-b-4 ${
+        current ? "border-accent" : "border-transparent text-muted hover:text-foreground"
+      }`}
+    >
+      {children}
+    </a>
   );
 }
 

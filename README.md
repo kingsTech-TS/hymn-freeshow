@@ -67,6 +67,15 @@ The words were read from a scan of the book by computer, so check each hymn befo
 
 Visitors can read the full steps at `/guide`. Its text is in `app/guide/page.tsx`.
 
+## Other songs
+
+On **Add another song** (`/?add=song`) visitors can add songs that are not in the book. The site asks
+the API where the words are published and shows the links. Visitors paste the words themselves. The
+words stay in their browser and are never sent to a server.
+
+The search needs `FIRECRAWL_API_KEY` in the **API's** settings. Without it, visitors are offered a
+Google search instead. Each visitor can search 6 times a minute.
+
 ## Copyright
 
 The site shows only hymns whose words the API publishes. Copyright was checked under Nigerian law

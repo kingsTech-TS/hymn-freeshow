@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
+import { cardText } from "@/lib/own-songs";
 
 type Flight = {
   id: number;
@@ -61,7 +62,7 @@ export function useFlights() {
       transition={{ duration: 0.75, times: [0, 0.35, 1], ease: ["easeOut", "easeIn"] }}
       onAnimationComplete={() => land(id)}
     >
-      {number}
+      {cardText(number)}
     </motion.span>
   ));
 

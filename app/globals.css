@@ -93,6 +93,17 @@ kbd {
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.18);
 }
 
+/* Wait a moment before showing the loader, so that a quick load does not flash it. */
+.loading-board {
+  animation: loading-board 0.4s 0.3s ease-out backwards;
+}
+
+@keyframes loading-board {
+  from {
+    opacity: 0;
+  }
+}
+
 /* React Bits sets a typewriter face; the board uses the book's own. */
 .number-cards.split-flap-text {
   font-family: var(--font-display);

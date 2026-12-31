@@ -1,4 +1,5 @@
 import type { Hymn } from "./hymns";
+import { toSlides } from "./song-text";
 
 /*
  * FreeShow's .project file: one JSON file holding any number of songs.
@@ -10,51 +11,82 @@ import type { Hymn } from "./hymns";
 const TEXT_BOX = "top:88px;left:50px;height:904px;width:1820px;";
 
 /** FreeShow colours and shortcuts these groups; other names stay as plain labels. */
-const GLOBAL_GROUPS: Record<string, string> = { verse: "verse", chorus: "chorus" };
+const GLOBAL_GROUPS: Record<string, string> = {
+  verse: "verse",
+  chorus: "chorus",
+  "pre-chorus": "pre_chorus",
+  bridge: "bridge",
+  tag: "tag",
+  intro: "intro",
+  outro: "outro",
+};
+
+// Fixed ids, so importing a song again updates it instead of adding a copy.
+const showId = (hymn: Hymn) => (hymn.own ? `own-${hymn.own.id}` : `sss-${hymn.number}`);
+
+type Slide = {
+  group: string | null;
+  color: null;
+  globalGroup?: string;
+  settings: object;
+  notes: string;
+  items: {
+    type: "text";
+    style: string;
+    align: string;
+    lines: { align: string; text: { value: string; style: string }[] }[];
+  }[];
+  children?: string[];
+};
+
+const toSlide = (text: string): Slide => ({
+  // FreeShow shows a slide without a group as part of the one before it.
+  group: null,
+  color: null,
+  settings: {},
+  notes: "",
+  items: [
+    {
+      type: "text",
+      style: TEXT_BOX,
+      align: "",
+      lines: text.split("\n").map((value) => ({ align: "", text: [{ value, style: "" }] })),
+    },
+  ],
+});
 
 function toShow(hymn: Hymn, created: number) {
-  // Fixed ids, so importing a hymn again updates it instead of adding a copy.
-  const slideId = (index: number) => `sss-${hymn.number}-s${index + 1}`;
-  const layoutId = `sss-${hymn.number}-layout`;
+  const id = showId(hymn);
+  const slideId = (index: number) => `${id}-s${index + 1}`;
+  const layoutId = `${id}-layout`;
 
-  const slides = Object.fromEntries(
-    hymn.sections.map((section, index) => {
-      const globalGroup = GLOBAL_GROUPS[section.label.toLowerCase().split(" ")[0]];
-      return [
-        slideId(index),
-        {
-          group: section.label,
-          color: null,
-          ...(globalGroup && { globalGroup }),
-          settings: {},
-          notes: "",
-          items: [
-            {
-              type: "text",
-              style: TEXT_BOX,
-              align: "",
-              lines: section.text.split("\n").map((value) => ({
-                align: "",
-                text: [{ value, style: "" }],
-              })),
-            },
-          ],
-        },
-      ];
-    }),
-  );
+  const slides: Record<string, Slide> = {};
+  hymn.sections.forEach((section, index) => {
+    const globalGroup = GLOBAL_GROUPS[section.label.toLowerCase().split(" ")[0]];
+    const [first, ...rest] = toSlides(section.text, hymn.own?.most);
+    const children = rest.map((_, part) => `${slideId(index)}-${part + 2}`);
+    slides[slideId(index)] = {
+      ...toSlide(first),
+      group: section.label,
+      ...(globalGroup && { globalGroup }),
+      ...(children.length > 0 && { children }),
+    };
+    rest.forEach((text, part) => (slides[children[part]] = toSlide(text)));
+  });
 
-  const number = String(hymn.number);
+  const number = hymn.own ? null : String(hymn.number);
   return {
-    name: `${number} - ${hymn.title}`,
+    name: number ? `${number} - ${hymn.title}` : hymn.title,
     category: "song",
     settings: { activeLayout: layoutId, template: "default" },
     timestamps: { created, modified: created, used: null },
-    quickAccess: { number },
+    quickAccess: number ? { number } : {},
     meta: {
-      number,
+      ...(number && { number }),
       title: hymn.title,
       ...(hymn.author && { author: hymn.author }),
+      ...(hymn.own?.copyright && { copyright: hymn.own.copyright }),
+      ...(hymn.own?.ccli && { CCLI: hymn.own.ccli }),
     },
     slides,
     layouts: {
@@ -70,7 +102,6 @@ function toShow(hymn: Hymn, created: number) {
 
 export function toProject(name: string, hymns: Hymn[], options: { listSongs: boolean }) {
   const now = Date.now();
-  const id = (hymn: Hymn) => `sss-${hymn.number}`;
   return {
     project: {
       name,
@@ -79,11 +110,11 @@ export function toProject(name: string, hymns: Hymn[], options: { listSongs: boo
       parent: "/",
       // The whole book would make an unusable running order, so point to the library.
       shows: options.listSongs
-        ? hymns.map((hymn) => ({ id: id(hymn) }))
+        ? hymns.map((hymn) => ({ id: showId(hymn) }))
         : [{ id: "sss-note", type: "section", name: "The hymns are in the Shows tab", notes: "" }],
     },
     categories: { song: { name: "Songs", icon: "song" } },
-    shows: Object.fromEntries(hymns.map((hymn) => [id(hymn), toShow(hymn, now)])),
+    shows: Object.fromEntries(hymns.map((hymn) => [showId(hymn), toShow(hymn, now)])),
   };
 }
 

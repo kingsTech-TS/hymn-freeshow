@@ -128,6 +128,40 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
     ),
   },
   {
+    id: "other-songs",
+    title: "Add a song that is not in the book",
+    body: (
+      <>
+        <ol>
+          <li>
+            Open <Link href="/?add=song">Add another song</Link>, above the hymn list.
+          </li>
+          <li>
+            Type the title and the artist, then choose <strong>Find the words online</strong>. You
+            get links to pages about the song.
+          </li>
+          <li>Open a page, copy the words, and paste them into the box.</li>
+          <li>
+            Check the slides below the box. To name a part, put <code>Verse 1</code> or{" "}
+            <code>Chorus</code> on a line of its own above it.
+          </li>
+          <li>
+            Choose <strong>Put it on the board</strong>. The song downloads in the same file as
+            your hymns.
+          </li>
+        </ol>
+        <p>
+          Use only words you have permission to project. Most modern songs need a church licence,
+          such as CCLI.
+        </p>
+        <p>
+          Your songs are kept in your browser on that device. Nobody else sees them, and clearing
+          the browser&apos;s data deletes them.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "edits",
     title: "Keep your own changes",
     body: (

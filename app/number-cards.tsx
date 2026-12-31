@@ -1,11 +1,12 @@
 import SplitFlapText from "@/components/react-bits/split-flap-text";
+import { cardText } from "@/lib/own-songs";
 
-/** A hymn number on white cards that flip to each new digit. */
+/** A hymn number on white cards that flip to each new digit. Own songs show a note. */
 export function NumberCards({ number, size, slots = 0 }: { number: number; size: number; slots?: number }) {
   return (
     <div className="flex-none" aria-hidden="true">
       <SplitFlapText
-        text={String(number)}
+        text={cardText(number)}
         charset="numeric"
         padTo={slots}
         align="right"

@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { parseFeed, type Hymn } from "./hymns";
 
-const API_URL = (process.env.HYMN_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+export const API_URL = (process.env.HYMN_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 const API_KEY = process.env.HYMN_API_KEY;
 
 /** Every hymn whose words may be shared. A failed request throws and is not cached. */

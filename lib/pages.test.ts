@@ -22,5 +22,7 @@ test("the address keeps the search and page, and ignores bad pages", () => {
   const view = { query: "praise & joy", page: 3 };
   expect(readView(viewHref(view).slice(1))).toEqual(view);
   expect(viewHref({ query: " ", page: 1 })).toBe("/");
+  const adding = { query: "", page: 1, adding: true };
+  expect(readView(viewHref(adding).slice(1))).toEqual(adding);
   for (const bad of ["?page=-2", "?page=abc", "?page=1.5", ""]) expect(readView(bad).page).toBe(1);
 });
