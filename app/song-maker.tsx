@@ -3,6 +3,7 @@
 import { type FormEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { SongLink } from "@/lib/find-song";
+import { backgroundOf, isPlain, type Look } from "@/lib/look";
 import { newId, nextNumber, type OwnSong } from "@/lib/own-songs";
 import {
   addPart,
@@ -16,10 +17,13 @@ import {
   writeSong,
 } from "@/lib/slide-edits";
 import { type ParsedSong, parseSong } from "@/lib/song-text";
+import { cssFont } from "./look-fonts";
 import { SlideEditor } from "./slide-editor";
 
 type Props = {
   songs: OwnSong[];
+  look: Look;
+  onDesign: () => void;
   isChosen: (number: number) => boolean;
   /** Keeps a new or changed song. A new one goes on the board, flying from the button. */
   onSave: (song: OwnSong, button: HTMLElement) => void;
@@ -49,7 +53,7 @@ const input = "mt-1 w-full rounded border-2 border-secondary bg-main px-3 text-l
 const plainButton =
   "min-h-11 rounded border-2 border-secondary px-4 font-semibold hover:bg-secondary hover:text-white";
 
-export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props) {
+export function SongMaker({ songs, look, onDesign, isChosen, onSave, onToggle, onDelete }: Props) {
   const [draft, setDraft] = useState(EMPTY);
   const [editing, setEditing] = useState<OwnSong | null>(null);
   const [found, setFound] = useState<Found>({ state: "idle" });
@@ -157,6 +161,10 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
     change({ words: past[past.length - 1] });
     setPast(past.slice(0, -1));
   };
+
+  const design = isPlain(look)
+    ? undefined
+    : { background: backgroundOf(look), color: look.color, fontFamily: cssFont(look.font) };
 
   const type = (part: { name?: string; text?: string }) =>
     setOpen((old) => old && { ...old, ...part });
@@ -363,11 +371,16 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
                 </h3>
                 <p className="text-muted">Choose a slide to edit it.</p>
               </div>
-              {past.length > 0 && (
-                <button type="button" onClick={undo} className={plainButton}>
-                  Undo
+              <div className="flex gap-2">
+                {past.length > 0 && (
+                  <button type="button" onClick={undo} className={plainButton}>
+                    Undo
+                  </button>
+                )}
+                <button type="button" onClick={onDesign} className={plainButton}>
+                  Slide design
                 </button>
-              )}
+              </div>
             </div>
             <ol className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {slides.map((slide, i) =>
@@ -396,9 +409,10 @@ export function SongMaker({ songs, isChosen, onSave, onToggle, onDelete }: Props
                       data-slide={`${slide.at}-${slide.part}`}
                       aria-label={`Edit slide ${i + 1}, ${slide.label}`}
                       onClick={() => openSlide(slide)}
+                      style={design}
                       className="board-screen flex h-full min-h-28 w-full flex-col rounded text-white hover:outline-3 hover:outline-accent"
                     >
-                      <span className="flex min-h-7 w-full justify-between gap-2 px-2 pt-1 text-left text-sm text-white/75">
+                      <span className="flex min-h-7 w-full justify-between gap-2 px-2 pt-1 text-left text-sm opacity-75">
                         <span className="wrap-anywhere">{slide.part === 0 && slide.label}</span>
                         <span className="underline underline-offset-2">Edit</span>
                       </span>

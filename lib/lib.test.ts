@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { fileName, toProject } from "./freeshow";
 import { parseFeed } from "./hymns";
+import { PLAIN } from "./look";
 import { buildIndex, normalize, search } from "./search";
 
 // Invented text, not real hymns.
@@ -46,7 +47,7 @@ test("searches numbers, titles, authors and lyrics", () => {
 });
 
 test("writes a FreeShow project in the chosen order", () => {
-  const { project, shows } = toProject("Sunday", [hymns[1], hymns[0]], { listSongs: true });
+  const { project, shows } = toProject("Sunday", [hymns[1], hymns[0]], { listSongs: true, look: PLAIN });
   expect(project.shows.map((s) => s.id)).toEqual(["sss-23", "sss-2"]);
   const show = shows["sss-23"];
   const played = show.layouts[show.settings.activeLayout].slides.map((s) => show.slides[s.id]);
@@ -58,7 +59,7 @@ test("writes a FreeShow project in the chosen order", () => {
 });
 
 test("the whole book goes to the library, not the running order", () => {
-  const { project, shows } = toProject("Book", hymns, { listSongs: false });
+  const { project, shows } = toProject("Book", hymns, { listSongs: false, look: PLAIN });
   expect(project.shows).toHaveLength(1);
   expect(Object.keys(shows)).toHaveLength(2);
 });

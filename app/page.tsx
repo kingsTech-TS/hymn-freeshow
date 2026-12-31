@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HymnPicker } from "./hymn-picker";
+import { Logo } from "./logo";
 import { Title } from "./title";
 
 export default function Home() {
@@ -7,13 +8,16 @@ export default function Home() {
     <>
       <header className="on-secondary px-4 py-7 sm:px-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4">
-          <div>
-            <h1 className="font-display text-3xl leading-tight font-semibold sm:text-4xl">
-              <Title>Sacred Songs and Solos</Title>
-            </h1>
-            <p className="mt-2 max-w-xl text-lg text-white/85">
-              Choose the hymns you will sing, then add them all to FreeShow with one file.
-            </p>
+          <div className="flex flex-col gap-x-6 gap-y-4 sm:flex-row sm:items-center">
+            <Logo />
+            <div>
+              <h1 className="font-display text-3xl leading-tight font-semibold sm:text-4xl">
+                <Title>Sacred Songs and Solos</Title>
+              </h1>
+              <p className="mt-2 max-w-xl text-lg text-white/85">
+                Choose the hymns you will sing, then add them all to FreeShow with one file.
+              </p>
+            </div>
           </div>
           <Link
             href="/guide"

@@ -80,6 +80,16 @@ edited on the site.
 The search needs `FIRECRAWL_API_KEY` in the **API's** settings. Without it, visitors are offered a
 Google search instead. Each visitor can search 6 times a minute.
 
+## Slide design
+
+Visitors can set the font, size, text colour and background of the slides. One design is used for
+the whole file and is kept in the browser. The rules are in `lib/look.ts`, and the fonts offered are
+in its `FONTS` list. A new Google font also needs an entry in `app/look-fonts.ts` for the preview.
+
+Songs with a design are written with no template, because FreeShow applies a song's template each
+time it opens and would undo the design. A template on the Songs category, on a slide group or in
+the output's style still wins.
+
 ## Copyright
 
 The site shows only hymns whose words the API publishes. Copyright was checked under Nigerian law

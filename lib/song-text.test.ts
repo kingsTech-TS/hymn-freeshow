@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { PLAIN } from "./look";
 import { toProject } from "./freeshow";
 import { nextNumber, parseSaved } from "./own-songs";
 import { parseSong, toSlides } from "./song-text";
@@ -57,7 +58,7 @@ const song = {
 };
 
 test("writes an own song for FreeShow, with long parts as linked slides", () => {
-  const { project, shows } = toProject("Sunday", [song], { listSongs: true });
+  const { project, shows } = toProject("Sunday", [song], { listSongs: true, look: PLAIN });
   expect(project.shows[0].id).toBe("own-abc");
   const show = shows["own-abc"];
   expect(show.name).toBe("Sample");

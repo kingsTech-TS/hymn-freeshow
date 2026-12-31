@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
 import { fileName, toProject } from "@/lib/freeshow";
 import type { Hymn } from "@/lib/hymns";
+import { type Look, parseLook } from "@/lib/look";
 import { type OwnSong, parseSaved } from "@/lib/own-songs";
 import { PAGE_SIZE, pageCount, readView, type View, viewHref } from "@/lib/pages";
 import { buildIndex, search } from "@/lib/search";
@@ -13,12 +14,14 @@ import { Count } from "./count";
 import { useFlights } from "./flights";
 import { HymnBoard } from "./hymn-board";
 import { LoadingBoard } from "./loading-board";
+import { LookDialog } from "./look-dialog";
 import { Pager } from "./pager";
 import { PocketBoard } from "./pocket-board";
 import { SongMaker } from "./song-maker";
 
 const STORAGE_KEY = "chosen-hymns";
 const SONGS_KEY = "own-songs";
+const LOOK_KEY = "slide-design";
 
 type Load = { state: "loading" } | { state: "failed" } | { state: "ready"; hymns: Hymn[] };
 
@@ -92,6 +95,14 @@ function savedSongs(): OwnSong[] {
   }
 }
 
+function savedLook(): Look {
+  try {
+    return parseLook(localStorage.getItem(LOOK_KEY));
+  } catch {
+    return parseLook(null);
+  }
+}
+
 const format = (number: number) => number.toLocaleString("en-GB");
 
 function nextSunday(): string {
@@ -100,8 +111,8 @@ function nextSunday(): string {
   return `Sunday ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`;
 }
 
-function download(name: string, hymns: Hymn[], listSongs: boolean) {
-  const project = toProject(name, hymns, { listSongs });
+function download(name: string, hymns: Hymn[], listSongs: boolean, look: Look) {
+  const project = toProject(name, hymns, { listSongs, look });
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(project)], { type: "application/json" }),
   );
@@ -138,6 +149,8 @@ function SearchBand({ query, onQuery }: { query?: string; onQuery?: (query: stri
 function Picker({ hymns }: { hymns: Hymn[] }) {
   const [numbers, setNumbers] = useState(savedNumbers);
   const [songs, setSongs] = useState(savedSongs);
+  const [look, setLook] = useState(savedLook);
+  const lookDialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(nextSunday);
   const [view, setView] = useState(() => readView(window.location.search));
   const [open, setOpen] = useState<number | null>(null);
@@ -161,6 +174,14 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
       // As above.
     }
   }, [songs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOOK_KEY, JSON.stringify(look));
+    } catch {
+      // As above.
+    }
+  }, [look]);
 
   // The browser's Back and Forward buttons move between pages of hymns.
   useEffect(() => {
@@ -202,6 +223,7 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     listTop.current?.focus({ preventScroll: true });
   };
 
+  const openLook = () => lookDialog.current?.showModal();
   const remove = (number: number) => setNumbers((all) => all.filter((n) => n !== number));
   const toggle = (number: number) =>
     setNumbers((all) =>
@@ -245,7 +267,8 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     onMove: move,
     onRemove: remove,
     onClear: () => setNumbers([]),
-    onDownload: () => download(name.trim() || "Hymns", chosen, true),
+    onDesign: openLook,
+    onDownload: () => download(name.trim() || "Hymns", chosen, true, look),
   };
 
   return (
@@ -271,6 +294,8 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
             <div hidden={!view.adding}>
               <SongMaker
                 songs={songs}
+                look={look}
+                onDesign={openLook}
                 isChosen={(number) => isChosen.has(number)}
                 onSave={saveSong}
                 onToggle={addFrom}
@@ -283,13 +308,22 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
                 {results.length > 0 && `${format(first + 1)} to ${format(first + shown.length)} of `}
                 <Count value={results.length} /> {results.length === 1 ? "hymn" : "hymns"}
               </p>
+              <span className="flex flex-wrap gap-x-6">
               <button
                 type="button"
                 className="min-h-11 font-semibold underline decoration-accent decoration-2 underline-offset-4"
-                onClick={() => download("Sacred Songs and Solos", hymns, false)}
+                onClick={openLook}
+              >
+                Slide design
+              </button>
+              <button
+                type="button"
+                className="min-h-11 font-semibold underline decoration-accent decoration-2 underline-offset-4"
+                onClick={() => download("Sacred Songs and Solos", hymns, false, look)}
               >
                 Download all {total}
               </button>
+              </span>
             </div>
 
             {results.length === 0 ? (
@@ -351,6 +385,7 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
         <HymnBoard {...board} className="flex" />
       </PocketBoard>
       {cards}
+      <LookDialog ref={lookDialog} look={look} onLook={setLook} sample={chosen[0] ?? hymns[0]} />
     </>
   );
 }

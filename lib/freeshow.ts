@@ -1,4 +1,5 @@
 import type { Hymn } from "./hymns";
+import { backgroundOf, isGoogleFont, isPlain, type Look, shadowOf } from "./look";
 import { toSlides } from "./song-text";
 
 /*
@@ -28,34 +29,43 @@ type Slide = {
   group: string | null;
   color: null;
   globalGroup?: string;
-  settings: object;
+  settings: { color?: string };
   notes: string;
   items: {
     type: "text";
     style: string;
     align: string;
+    textFit?: "shrinkToFit";
     lines: { align: string; text: { value: string; style: string }[] }[];
   }[];
   children?: string[];
 };
 
-const toSlide = (text: string): Slide => ({
+const textStyle = (look: Look) =>
+  `font-family: '${look.font}';font-size: ${look.size}px;color: ${look.color};` +
+  `text-shadow: ${shadowOf(look)};`;
+
+/** `look` is null when FreeShow's own template decides. */
+const toSlide = (text: string, look: Look | null): Slide => ({
   // FreeShow shows a slide without a group as part of the one before it.
   group: null,
   color: null,
-  settings: {},
+  settings: look ? { color: backgroundOf(look) } : {},
   notes: "",
   items: [
     {
       type: "text",
       style: TEXT_BOX,
       align: "",
-      lines: text.split("\n").map((value) => ({ align: "", text: [{ value, style: "" }] })),
+      ...(look && { textFit: "shrinkToFit" }),
+      lines: text
+        .split("\n")
+        .map((value) => ({ align: "", text: [{ value, style: look ? textStyle(look) : "" }] })),
     },
   ],
 });
 
-function toShow(hymn: Hymn, created: number) {
+function toShow(hymn: Hymn, created: number, look: Look | null) {
   const id = showId(hymn);
   const slideId = (index: number) => `${id}-s${index + 1}`;
   const layoutId = `${id}-layout`;
@@ -66,19 +76,24 @@ function toShow(hymn: Hymn, created: number) {
     const [first, ...rest] = toSlides(section.text, hymn.own?.most);
     const children = rest.map((_, part) => `${slideId(index)}-${part + 2}`);
     slides[slideId(index)] = {
-      ...toSlide(first),
+      ...toSlide(first, look),
       group: section.label,
       ...(globalGroup && { globalGroup }),
       ...(children.length > 0 && { children }),
     };
-    rest.forEach((text, part) => (slides[children[part]] = toSlide(text)));
+    rest.forEach((text, part) => (slides[children[part]] = toSlide(text, look)));
   });
 
   const number = hymn.own ? null : String(hymn.number);
   return {
     name: number ? `${number} - ${hymn.title}` : hymn.title,
     category: "song",
-    settings: { activeLayout: layoutId, template: "default" },
+    settings: {
+      activeLayout: layoutId,
+      // FreeShow applies a song's template each time it opens, which would undo the design.
+      template: look ? null : "default",
+      ...(look && isGoogleFont(look.font) && { customFonts: [{ type: "google", name: look.font }] }),
+    },
     timestamps: { created, modified: created, used: null },
     quickAccess: number ? { number } : {},
     meta: {
@@ -100,7 +115,12 @@ function toShow(hymn: Hymn, created: number) {
   };
 }
 
-export function toProject(name: string, hymns: Hymn[], options: { listSongs: boolean }) {
+export function toProject(
+  name: string,
+  hymns: Hymn[],
+  options: { listSongs: boolean; look: Look },
+) {
+  const look = isPlain(options.look) ? null : options.look;
   const now = Date.now();
   return {
     project: {
@@ -114,7 +134,7 @@ export function toProject(name: string, hymns: Hymn[], options: { listSongs: boo
         : [{ id: "sss-note", type: "section", name: "The hymns are in the Shows tab", notes: "" }],
     },
     categories: { song: { name: "Songs", icon: "song" } },
-    shows: Object.fromEntries(hymns.map((hymn) => [showId(hymn), toShow(hymn, now)])),
+    shows: Object.fromEntries(hymns.map((hymn) => [showId(hymn), toShow(hymn, now, look)])),
   };
 }
 

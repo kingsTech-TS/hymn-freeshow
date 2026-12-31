@@ -21,6 +21,7 @@ type Props = {
   onMove: (index: number, step: -1 | 1) => void;
   onRemove: (number: number) => void;
   onClear: () => void;
+  onDesign: () => void;
   onDownload: () => void;
 };
 
@@ -39,6 +40,7 @@ export function HymnBoard({
   onMove,
   onRemove,
   onClear,
+  onDesign,
   onDownload,
 }: Props) {
   const nameId = useId();
@@ -128,6 +130,13 @@ export function HymnBoard({
             onChange={(event) => onName(event.target.value)}
             className="mt-1 h-11 w-full rounded bg-card px-3 text-[#17110d]"
           />
+          <button
+            type="button"
+            onClick={onDesign}
+            className="mt-3 min-h-11 w-full rounded border border-white/50 px-4 font-semibold hover:bg-black/25"
+          >
+            Slide design
+          </button>
           <button
             type="button"
             onClick={onDownload}

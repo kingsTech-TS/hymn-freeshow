@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Logo } from "../logo";
 import { Contents } from "./contents";
 
 export const metadata: Metadata = {
@@ -167,6 +168,39 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
     ),
   },
   {
+    id: "design",
+    title: "Choose the font and colours",
+    body: (
+      <>
+        <ol>
+          <li>
+            Choose <strong>Slide design</strong> above the hymn list or on your board.
+          </li>
+          <li>
+            Set the font, font size, text colour and background. The background can fade into a
+            second colour. The slide at the top shows the result.
+          </li>
+          <li>
+            Choose <strong>Done</strong>, then download and import your file as usual.
+          </li>
+        </ol>
+        <p>
+          The design goes on every song in the file. To change songs you have already imported,
+          download and import them again.
+        </p>
+        <p>
+          Fonts marked “needs internet” are fetched by FreeShow from Google. For a computer that
+          is offline, choose one of the others.
+        </p>
+        <p>
+          <strong>If your design does not show in FreeShow</strong>, a template there is replacing
+          it. Look for a template on the <strong>Songs</strong> category, on the slide groups, and
+          in the style of your output.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "edits",
     title: "Keep your own changes",
     body: (
@@ -254,12 +288,17 @@ export default function Guide() {
           >
             Back to the hymns
           </Link>
-          <h1 className="font-display text-3xl leading-tight font-semibold sm:text-4xl">
-            Adding hymns to FreeShow
-          </h1>
-          <p className="mt-2 max-w-xl text-lg text-white/85">
-            From choosing a hymn here to seeing it in FreeShow.
-          </p>
+          <div className="mt-2 flex flex-col gap-x-6 gap-y-4 sm:flex-row sm:items-center">
+            <Logo />
+            <div>
+              <h1 className="font-display text-3xl leading-tight font-semibold sm:text-4xl">
+                Adding hymns to FreeShow
+              </h1>
+              <p className="mt-2 max-w-xl text-lg text-white/85">
+                From choosing a hymn here to seeing it in FreeShow.
+              </p>
+            </div>
+          </div>
         </div>
       </header>
       <div className="flex-1 px-4 py-8 sm:px-8 lg:py-12">
