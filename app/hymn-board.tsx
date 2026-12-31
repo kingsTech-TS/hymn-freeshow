@@ -1,12 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useId } from "react";
 import type { Hymn } from "@/lib/hymns";
 import { BoardScreen } from "./board-screen";
 import { Count } from "./count";
 import { NumberCards } from "./number-cards";
 
 type Props = {
+  className?: string;
   hymns: Hymn[];
   chosen: Hymn[];
   name: string;
@@ -21,12 +23,23 @@ type Props = {
 const iconButton =
   "grid h-11 w-8 flex-none sm:w-9 place-items-center rounded text-xl hover:bg-black/25 disabled:opacity-30";
 
-export function HymnBoard({ hymns, chosen, name, onName, onAdd, onMove, onRemove, onClear, onDownload }: Props) {
+export function HymnBoard({
+  className = "",
+  hymns,
+  chosen,
+  name,
+  onName,
+  onAdd,
+  onMove,
+  onRemove,
+  onClear,
+  onDownload,
+}: Props) {
+  const nameId = useId();
   return (
     <section
-      id="board"
       aria-label="Your chosen hymns"
-      className="hymn-board scroll-mt-4 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:flex-col"
+      className={`hymn-board min-h-0 flex-col overflow-y-auto ${className}`}
     >
       <h2 className="bg-secondary-deep px-4 pt-1 pb-3 text-center font-display text-2xl font-semibold">
         Hymns
@@ -35,7 +48,7 @@ export function HymnBoard({ hymns, chosen, name, onName, onAdd, onMove, onRemove
       {chosen.length === 0 ? (
         <BoardScreen hymns={hymns} onAdd={onAdd} />
       ) : (
-        <motion.ol layoutScroll className="min-h-24 overflow-x-hidden lg:overflow-y-auto">
+        <motion.ol layoutScroll className="min-h-24 overflow-x-hidden overflow-y-auto">
           <AnimatePresence initial={false} mode="popLayout">
           {chosen.map((hymn, index) => (
             <motion.li
@@ -90,12 +103,12 @@ export function HymnBoard({ hymns, chosen, name, onName, onAdd, onMove, onRemove
       )}
 
       {chosen.length > 0 && (
-        <div className="bg-secondary-deep p-4">
-          <label htmlFor="project-name" className="block">
+        <div className="flex-none bg-secondary-deep p-4">
+          <label htmlFor={nameId} className="block">
             Name in FreeShow
           </label>
           <input
-            id="project-name"
+            id={nameId}
             value={name}
             maxLength={80}
             onChange={(event) => onName(event.target.value)}

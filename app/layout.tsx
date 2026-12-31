@@ -16,7 +16,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${besley.variable} ${sourceSans.variable}`}>
       <body>
         {children}
-        {/* The extra space below keeps the phone's board button off the text. */}
+        {/* The extra space below keeps the phone's board icon off the text. */}
         <footer className="on-secondary px-4 pb-24 sm:px-8 lg:pb-8">
           <div className="mx-auto max-w-6xl border-t border-white/25 pt-6">
             <p className="font-semibold">Created by Ndunewe Solomon</p>

@@ -38,7 +38,8 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
             words you remember.
           </li>
           <li>
-            Choose <strong>Add</strong>. The number goes up on the hymn board.
+            Choose <strong>Add</strong>. The number goes up on the hymn board. On a phone,
+            tap the board icon in the corner to open it.
           </li>
           <li>Use the arrows on the board to put the hymns in the order you will sing them.</li>
           <li>

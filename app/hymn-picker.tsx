@@ -10,6 +10,7 @@ import { buildIndex, search } from "@/lib/search";
 import { Count } from "./count";
 import { HymnBoard } from "./hymn-board";
 import { Pager } from "./pager";
+import { PocketBoard, type PocketBoardHandle } from "./pocket-board";
 
 const STORAGE_KEY = "chosen-hymns";
 
@@ -128,6 +129,7 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
   const [view, setView] = useState(() => readView(window.location.search));
   const [open, setOpen] = useState<number | null>(null);
   const listTop = useRef<HTMLElement>(null);
+  const pocket = useRef<PocketBoardHandle>(null);
 
   useEffect(() => {
     try {
@@ -172,13 +174,27 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     listTop.current?.focus({ preventScroll: true });
   };
 
-  const remove = (number: number) => setNumbers(numbers.filter((n) => n !== number));
+  const remove = (number: number) => setNumbers((all) => all.filter((n) => n !== number));
   const toggle = (number: number) =>
-    isChosen.has(number) ? remove(number) : setNumbers([...numbers, number]);
+    setNumbers((all) =>
+      all.includes(number) ? all.filter((n) => n !== number) : [...all, number],
+    );
   const move = (from: number, step: -1 | 1) => {
     const order = chosen.map((h) => h.number);
     [order[from], order[from + step]] = [order[from + step], order[from]];
     setNumbers(order);
+  };
+
+  const board = {
+    hymns,
+    chosen,
+    name,
+    onName: setName,
+    onAdd: toggle,
+    onMove: move,
+    onRemove: remove,
+    onClear: () => setNumbers([]),
+    onDownload: () => download(name.trim() || "Hymns", chosen, true),
   };
 
   return (
@@ -225,7 +241,10 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
                     hymn={hymn}
                     chosen={isChosen.has(hymn.number)}
                     open={open === hymn.number}
-                    onToggle={() => toggle(hymn.number)}
+                    onToggle={(button) => {
+                      if (!isChosen.has(hymn.number)) pocket.current?.fly(hymn.number, button);
+                      toggle(hymn.number);
+                    }}
                     onOpen={() => setOpen(open === hymn.number ? null : hymn.number)}
                   />
                 ))}
@@ -240,33 +259,15 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
           </section>
 
           <HymnBoard
-            hymns={hymns}
-            chosen={chosen}
-            name={name}
-            onName={setName}
-            onAdd={toggle}
-            onMove={move}
-            onRemove={remove}
-            onClear={() => setNumbers([])}
-            onDownload={() => download(name.trim() || "Hymns", chosen, true)}
+            {...board}
+            className="hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)]"
           />
         </div>
       </div>
 
-      <AnimatePresence>
-        {chosen.length > 0 && (
-          <motion.a
-            href="#board"
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 400, damping: 38 }}
-            className="fixed inset-x-0 bottom-0 z-10 bg-accent py-4 text-center text-lg font-semibold text-white lg:hidden"
-          >
-            See your board (<Count value={chosen.length} />)
-          </motion.a>
-        )}
-      </AnimatePresence>
+      <PocketBoard ref={pocket} numbers={chosen.map((hymn) => hymn.number)}>
+        <HymnBoard {...board} className="flex" />
+      </PocketBoard>
     </>
   );
 }
@@ -277,7 +278,7 @@ type RowProps = {
   hymn: Hymn;
   chosen: boolean;
   open: boolean;
-  onToggle: () => void;
+  onToggle: (button: HTMLElement) => void;
   onOpen: () => void;
 };
 
@@ -306,7 +307,7 @@ function HymnRow({ hymn, chosen, open, onToggle, onOpen }: RowProps) {
         <motion.button
           type="button"
           whileTap={{ scale: 0.93 }}
-          onClick={onToggle}
+          onClick={(event) => onToggle(event.currentTarget)}
           aria-pressed={chosen}
           aria-label={`Add hymn ${hymn.number} to the board`}
           className={`min-h-11 w-20 flex-none rounded border-2 font-semibold transition-colors sm:w-24 ${
