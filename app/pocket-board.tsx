@@ -1,7 +1,20 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { parseSpot, type Spot, toPixels, toSpot } from "@/lib/spot";
+
+const STORAGE_KEY = "board-icon";
+
+const screenSize = () => ({ width: window.innerWidth, height: window.innerHeight });
+
+function savedSpot(): Spot {
+  try {
+    return parseSpot(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return parseSpot(null);
+  }
+}
 
 type Flight = { id: number; number: number; x: number; y: number; dx: number; dy: number };
 
@@ -23,7 +36,7 @@ const centre = (element: HTMLElement) => {
 
 /**
  * On phones and tablets: a floating board icon that opens the hymn board over the page.
- * It sits on the left because the Add buttons run down the right.
+ * Visitors can drag the icon up, down or to the other side, and it stays where they put it.
  */
 export function PocketBoard({ ref, numbers, children }: Props) {
   const [open, setOpen] = useState(false);
@@ -33,6 +46,34 @@ export function PocketBoard({ ref, numbers, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const nextId = useRef(0);
   const still = useReducedMotion();
+  const [spot, setSpot] = useState(savedSpot);
+  const x = useMotionValue(toPixels(spot, screenSize()).x);
+  const y = useMotionValue(toPixels(spot, screenSize()).y);
+  const dragged = useRef(false);
+
+  const settle = (next: Spot) => {
+    setSpot(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Private browsing can refuse storage; the icon still stays until the page closes.
+    }
+    const to = toPixels(next, screenSize());
+    const spring = { type: "spring", stiffness: 420, damping: 32 } as const;
+    animate(x, to.x, still ? { duration: 0 } : spring);
+    animate(y, to.y, still ? { duration: 0 } : spring);
+  };
+
+  // Turning the phone, or its address bar sliding away, changes the space there is.
+  useEffect(() => {
+    const place = () => {
+      const to = toPixels(spot, screenSize());
+      x.set(to.x);
+      y.set(to.y);
+    };
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [spot, x, y]);
 
   useImperativeHandle(ref, () => ({
     fly(number, from) {
@@ -60,18 +101,35 @@ export function PocketBoard({ ref, numbers, children }: Props) {
     return () => wide.removeEventListener("change", close);
   }, []);
 
+  const other = spot.side === "left" ? "right" : "left";
+
   // A hymn counts once its card has landed.
   const count = numbers.filter((n) => !flights.some((flight) => flight.number === n)).length;
 
   return (
     <div className="lg:hidden">
-      <button
+      <motion.button
         ref={icon}
         type="button"
-        onClick={() => setOpen(true)}
+        drag
+        dragMomentum={false}
+        style={{ x, y }}
+        whileDrag={{ scale: 1.12 }}
+        onPointerDown={() => {
+          dragged.current = false;
+        }}
+        onDragStart={() => {
+          dragged.current = true;
+        }}
+        onDragEnd={() => settle(toSpot(x.get(), y.get(), screenSize()))}
+        onClick={(event) => {
+          // Letting go after a drag is not a tap. Keyboards send a click with no detail.
+          if (dragged.current && event.detail > 0) return;
+          setOpen(true);
+        }}
         aria-haspopup="dialog"
         aria-label={`Open your hymn board, ${numbers.length} ${numbers.length === 1 ? "hymn" : "hymns"}`}
-        className="board-icon fixed bottom-4 left-3 z-20 rounded-xl"
+        className="board-icon fixed top-0 left-0 z-20 cursor-grab rounded-xl select-none active:cursor-grabbing"
       >
         <motion.span
           key={landed}
@@ -91,7 +149,7 @@ export function PocketBoard({ ref, numbers, children }: Props) {
             </span>
           )}
         </motion.span>
-      </button>
+      </motion.button>
 
       {flights.map((flight) => (
         <motion.span
@@ -129,13 +187,25 @@ export function PocketBoard({ ref, numbers, children }: Props) {
       >
         {open && (
           <div className="flex max-h-[92dvh] flex-col">
-            <button
-              type="button"
-              onClick={() => dialog.current?.close()}
-              className="mb-2 min-h-11 self-end rounded bg-card px-5 font-semibold text-[#17110d]"
-            >
-              Close
-            </button>
+            <div className="mb-2 flex flex-none justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => dialog.current?.close()}
+                className="order-last min-h-11 rounded bg-card px-5 font-semibold text-[#17110d]"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  settle({ ...spot, side: other });
+                  dialog.current?.close();
+                }}
+                className="min-h-11 rounded border border-white/60 bg-black/60 px-4 text-base text-white"
+              >
+                Move icon to the {other}
+              </button>
+            </div>
             {children}
           </div>
         )}

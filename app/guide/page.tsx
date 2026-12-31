@@ -39,7 +39,7 @@ const sections: { id: string; title: string; body: ReactNode }[] = [
           </li>
           <li>
             Choose <strong>Add</strong>. The number goes up on the hymn board. On a phone,
-            tap the board icon in the corner to open it.
+            tap the floating board icon to open it. You can drag the icon to where it suits you.
           </li>
           <li>Use the arrows on the board to put the hymns in the order you will sing them.</li>
           <li>
