@@ -2,15 +2,17 @@
 
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
 import { fileName, toProject } from "@/lib/freeshow";
 import type { Hymn } from "@/lib/hymns";
 import { PAGE_SIZE, pageCount, readView, viewHref } from "@/lib/pages";
 import { buildIndex, search } from "@/lib/search";
 import { Count } from "./count";
+import { useFlights } from "./flights";
 import { HymnBoard } from "./hymn-board";
 import { Pager } from "./pager";
-import { PocketBoard, type PocketBoardHandle } from "./pocket-board";
+import { PocketBoard } from "./pocket-board";
 
 const STORAGE_KEY = "chosen-hymns";
 
@@ -129,7 +131,9 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
   const [view, setView] = useState(() => readView(window.location.search));
   const [open, setOpen] = useState<number | null>(null);
   const listTop = useRef<HTMLElement>(null);
-  const pocket = useRef<PocketBoardHandle>(null);
+  const deskBoard = useRef<HTMLElement>(null);
+  const pocketIcon = useRef<HTMLButtonElement>(null);
+  const { launch, landed, cards, flying } = useFlights();
 
   useEffect(() => {
     try {
@@ -179,6 +183,16 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
     setNumbers((all) =>
       all.includes(number) ? all.filter((n) => n !== number) : [...all, number],
     );
+  const addFrom = (number: number, button: HTMLElement) => {
+    if (isChosen.has(number)) return remove(number);
+    // Give the hymn its place on the board first, so its card knows where to land.
+    flushSync(() => toggle(number));
+    if (pocketIcon.current?.offsetWidth) return launch(number, button, pocketIcon.current, 0.4);
+    const list = deskBoard.current?.querySelector("[data-list]");
+    if (list) list.scrollTop = list.scrollHeight;
+    const place = deskBoard.current?.querySelector<HTMLElement>(`[data-card="${number}"]`);
+    launch(number, button, place ?? null, 0.9);
+  };
   const move = (from: number, step: -1 | 1) => {
     const order = chosen.map((h) => h.number);
     [order[from], order[from + step]] = [order[from + step], order[from]];
@@ -241,10 +255,7 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
                     hymn={hymn}
                     chosen={isChosen.has(hymn.number)}
                     open={open === hymn.number}
-                    onToggle={(button) => {
-                      if (!isChosen.has(hymn.number)) pocket.current?.fly(hymn.number, button);
-                      toggle(hymn.number);
-                    }}
+                    onToggle={(button) => addFrom(hymn.number, button)}
                     onOpen={() => setOpen(open === hymn.number ? null : hymn.number)}
                   />
                 ))}
@@ -260,14 +271,22 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
 
           <HymnBoard
             {...board}
+            ref={deskBoard}
+            flying={flying}
             className="hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)]"
           />
         </div>
       </div>
 
-      <PocketBoard ref={pocket} numbers={chosen.map((hymn) => hymn.number)}>
+      <PocketBoard
+        icon={pocketIcon}
+        numbers={chosen.map((hymn) => hymn.number)}
+        flying={flying}
+        landed={landed}
+      >
         <HymnBoard {...board} className="flex" />
       </PocketBoard>
+      {cards}
     </>
   );
 }

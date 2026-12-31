@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { parseSpot, type Spot, toPixels, toSpot } from "@/lib/spot";
 
 const STORAGE_KEY = "board-icon";
@@ -16,35 +16,23 @@ function savedSpot(): Spot {
   }
 }
 
-type Flight = { id: number; number: number; x: number; y: number; dx: number; dy: number };
-
-export type PocketBoardHandle = {
-  /** Sends a hymn's number card from the pressed button into the board icon. */
-  fly: (number: number, from: HTMLElement) => void;
-};
-
 type Props = {
-  ref: Ref<PocketBoardHandle>;
+  icon: RefObject<HTMLButtonElement | null>;
   numbers: number[];
+  /** Hymns whose cards are still on their way. */
+  flying: number[];
+  /** How many cards have landed; the icon bounces at each one. */
+  landed: number;
   children: ReactNode;
-};
-
-const centre = (element: HTMLElement) => {
-  const box = element.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2, shown: box.width > 0 };
 };
 
 /**
  * On phones and tablets: a floating board icon that opens the hymn board over the page.
  * Visitors can drag the icon up, down or to the other side, and it stays where they put it.
  */
-export function PocketBoard({ ref, numbers, children }: Props) {
+export function PocketBoard({ icon, numbers, flying, landed, children }: Props) {
   const [open, setOpen] = useState(false);
-  const [flights, setFlights] = useState<Flight[]>([]);
-  const [landed, setLanded] = useState(0);
-  const icon = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const nextId = useRef(0);
   const still = useReducedMotion();
   const [spot, setSpot] = useState(savedSpot);
   const x = useMotionValue(toPixels(spot, screenSize()).x);
@@ -75,20 +63,6 @@ export function PocketBoard({ ref, numbers, children }: Props) {
     return () => window.removeEventListener("resize", place);
   }, [spot, x, y]);
 
-  useImperativeHandle(ref, () => ({
-    fly(number, from) {
-      if (still || !icon.current) return;
-      const start = centre(from);
-      const end = centre(icon.current);
-      if (!end.shown) return;
-      const id = nextId.current++;
-      setFlights((all) => [
-        ...all,
-        { id, number, x: start.x, y: start.y, dx: end.x - start.x, dy: end.y - start.y },
-      ]);
-    },
-  }));
-
   useEffect(() => {
     if (open) dialog.current?.showModal();
   }, [open]);
@@ -104,7 +78,7 @@ export function PocketBoard({ ref, numbers, children }: Props) {
   const other = spot.side === "left" ? "right" : "left";
 
   // A hymn counts once its card has landed.
-  const count = numbers.filter((n) => !flights.some((flight) => flight.number === n)).length;
+  const count = numbers.filter((n) => !flying.includes(n)).length;
 
   return (
     <div className="lg:hidden">
@@ -150,30 +124,6 @@ export function PocketBoard({ ref, numbers, children }: Props) {
           )}
         </motion.span>
       </motion.button>
-
-      {flights.map((flight) => (
-        <motion.span
-          key={flight.id}
-          aria-hidden="true"
-          className="flying-card"
-          style={{ left: flight.x, top: flight.y, translate: "-50% -50%" }}
-          initial={{ x: 0, y: 0, scale: 0.6, opacity: 0 }}
-          animate={{
-            x: [0, -56, flight.dx],
-            y: [0, -44, flight.dy],
-            scale: [0.6, 1.35, 0.4],
-            rotate: [0, 8, -10],
-            opacity: [0, 1, 1],
-          }}
-          transition={{ duration: 0.75, times: [0, 0.35, 1], ease: ["easeOut", "easeIn"] }}
-          onAnimationComplete={() => {
-            setFlights((all) => all.filter((other) => other.id !== flight.id));
-            setLanded((total) => total + 1);
-          }}
-        >
-          {flight.number}
-        </motion.span>
-      ))}
 
       <dialog
         ref={dialog}

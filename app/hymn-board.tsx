@@ -1,14 +1,17 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useId } from "react";
+import { type Ref, useId } from "react";
 import type { Hymn } from "@/lib/hymns";
 import { BoardScreen } from "./board-screen";
 import { Count } from "./count";
 import { NumberCards } from "./number-cards";
 
 type Props = {
+  ref?: Ref<HTMLElement>;
   className?: string;
+  /** Hymns whose cards are still flying to the board: their places wait empty. */
+  flying?: number[];
   hymns: Hymn[];
   chosen: Hymn[];
   name: string;
@@ -24,7 +27,9 @@ const iconButton =
   "grid h-11 w-8 flex-none sm:w-9 place-items-center rounded text-xl hover:bg-black/25 disabled:opacity-30";
 
 export function HymnBoard({
+  ref,
   className = "",
+  flying = [],
   hymns,
   chosen,
   name,
@@ -38,6 +43,7 @@ export function HymnBoard({
   const nameId = useId();
   return (
     <section
+      ref={ref}
       aria-label="Your chosen hymns"
       className={`hymn-board min-h-0 flex-col overflow-y-auto ${className}`}
     >
@@ -48,19 +54,26 @@ export function HymnBoard({
       {chosen.length === 0 ? (
         <BoardScreen hymns={hymns} onAdd={onAdd} />
       ) : (
-        <motion.ol layoutScroll className="min-h-24 overflow-x-hidden overflow-y-auto">
+        <motion.ol data-list layoutScroll className="min-h-24 overflow-x-hidden overflow-y-auto">
           <AnimatePresence initial={false} mode="popLayout">
           {chosen.map((hymn, index) => (
             <motion.li
               key={hymn.number}
               layout
-              initial={{ opacity: 0, y: -16 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0, x: 60 }}
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
               className="board-row flex items-end gap-2 pt-2 pl-2 sm:pl-3"
             >
-              <NumberCards number={hymn.number} size={32} />
+              <div
+                // A new key when the card lands, so the numbers flip into view then.
+                key={flying.includes(hymn.number) ? "waiting" : "landed"}
+                data-card={hymn.number}
+                className={flying.includes(hymn.number) ? "invisible" : undefined}
+              >
+                <NumberCards number={hymn.number} size={32} />
+              </div>
               <span
                 className="mb-1 line-clamp-2 min-w-0 flex-1 self-center text-base leading-tight"
                 title={hymn.title}
