@@ -1,14 +1,17 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import SplitFlapText from "@/components/react-bits/split-flap-text";
 import type { Hymn } from "@/lib/hymns";
+import { BoardScreen } from "./board-screen";
 import { Count } from "./count";
+import { NumberCards } from "./number-cards";
 
 type Props = {
+  hymns: Hymn[];
   chosen: Hymn[];
   name: string;
   onName: (name: string) => void;
+  onAdd: (number: number) => void;
   onMove: (index: number, step: -1 | 1) => void;
   onRemove: (number: number) => void;
   onClear: () => void;
@@ -18,7 +21,7 @@ type Props = {
 const iconButton =
   "grid h-11 w-8 flex-none sm:w-9 place-items-center rounded text-xl hover:bg-black/25 disabled:opacity-30";
 
-export function HymnBoard({ chosen, name, onName, onMove, onRemove, onClear, onDownload }: Props) {
+export function HymnBoard({ hymns, chosen, name, onName, onAdd, onMove, onRemove, onClear, onDownload }: Props) {
   return (
     <section
       id="board"
@@ -30,16 +33,7 @@ export function HymnBoard({ chosen, name, onName, onMove, onRemove, onClear, onD
       </h2>
 
       {chosen.length === 0 ? (
-        <div>
-          <div aria-hidden="true">
-            {[0, 1, 2].map((row) => (
-              <div key={row} className="board-row h-14" />
-            ))}
-          </div>
-          <p className="px-5 py-5 text-lg">
-            The board is empty. Choose <strong>Add</strong> beside a hymn to put its number here.
-          </p>
-        </div>
+        <BoardScreen hymns={hymns} onAdd={onAdd} />
       ) : (
         <motion.ol layoutScroll className="min-h-24 overflow-x-hidden lg:overflow-y-auto">
           <AnimatePresence initial={false} mode="popLayout">
@@ -53,24 +47,7 @@ export function HymnBoard({ chosen, name, onName, onMove, onRemove, onClear, onD
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
               className="board-row flex items-end gap-2 pt-2 pl-2 sm:pl-3"
             >
-              <div className="flex-none" aria-hidden="true">
-                <SplitFlapText
-                  text={String(hymn.number)}
-                  charset="numeric"
-                  padTo={0}
-                  loop={false}
-                  flipsPerChar={3}
-                  flipDuration={0.11}
-                  stagger={0.07}
-                  tileColor="#fdfcf9"
-                  textColor="#17110d"
-                  tileRadius="2px 2px 0 0"
-                  gap={2}
-                  depth={0.3}
-                  fontSize={32}
-                  className="number-cards align-bottom"
-                />
-              </div>
+              <NumberCards number={hymn.number} size={32} />
               <span
                 className="mb-1 line-clamp-2 min-w-0 flex-1 self-center text-base leading-tight"
                 title={hymn.title}

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { HymnPicker } from "./hymn-picker";
 import { Title } from "./title";
 
@@ -5,13 +6,21 @@ export default function Home() {
   return (
     <>
       <header className="on-secondary px-4 py-7 sm:px-8">
-        <div className="mx-auto max-w-6xl">
-          <h1 className="font-display text-3xl leading-tight font-semibold sm:text-4xl">
-            <Title>Sacred Songs and Solos</Title>
-          </h1>
-          <p className="mt-2 max-w-xl text-lg text-white/85">
-            Choose the hymns you will sing, then add them all to FreeShow with one file.
-          </p>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4">
+          <div>
+            <h1 className="font-display text-3xl leading-tight font-semibold sm:text-4xl">
+              <Title>Sacred Songs and Solos</Title>
+            </h1>
+            <p className="mt-2 max-w-xl text-lg text-white/85">
+              Choose the hymns you will sing, then add them all to FreeShow with one file.
+            </p>
+          </div>
+          <Link
+            href="/guide"
+            className="inline-flex min-h-12 items-center rounded border border-white/50 px-5 text-lg font-semibold hover:bg-black/25"
+          >
+            Read the full guide
+          </Link>
         </div>
       </header>
       <main className="flex-1">
@@ -32,14 +41,9 @@ export default function Home() {
               the <strong>Shows</strong> tab.
             </li>
           </ol>
-          <p className="mt-6 max-w-2xl">
-            <strong>Have you edited these hymns in FreeShow?</strong> Adding a hymn again replaces
-            the copy you have. Lock a song in FreeShow first to keep your version.
-          </p>
-          <p className="mt-3 max-w-2xl text-white/80">
-            The words were read from a scan of the book by computer, so check each hymn before you
-            project it. Copyright was checked for Nigeria only; in another country, check your own
-            rules.
+          <p className="mt-5 max-w-2xl text-white/80">
+            The words come from a computer reading of the book, so check each hymn before you
+            project it. Copyright was checked for Nigeria only.
           </p>
         </div>
       </section>

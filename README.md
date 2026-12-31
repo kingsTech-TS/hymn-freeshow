@@ -65,6 +65,8 @@ any edits made to it, unless that song is locked in FreeShow.
 
 The words were read from a scan of the book by computer, so check each hymn before you project it.
 
+Visitors can read the full steps at `/guide`. Its text is in `app/guide/page.tsx`.
+
 ## Copyright
 
 The site shows only hymns whose words the API publishes. Copyright was checked under Nigerian law
@@ -74,6 +76,9 @@ only. People in other countries must check their own rules.
 
 Three colours share the page: main (60%), oak brown (30%) and ribbon red (10%). They are set at the
 top of `app/globals.css`. The list shows 20 hymns a page; change `PAGE_SIZE` in `lib/pages.ts`.
+
+While no hymn is chosen, the board plays through random hymns, one every 7 seconds. Change
+`SECONDS_PER_HYMN` in `app/board-screen.tsx`.
 
 The animations use components copied into `components/` and `hooks/`. They are off for visitors
 whose device asks for less motion.

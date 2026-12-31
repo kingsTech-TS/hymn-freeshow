@@ -240,9 +240,11 @@ function Picker({ hymns }: { hymns: Hymn[] }) {
           </section>
 
           <HymnBoard
+            hymns={hymns}
             chosen={chosen}
             name={name}
             onName={setName}
+            onAdd={toggle}
             onMove={move}
             onRemove={remove}
             onClear={() => setNumbers([])}
