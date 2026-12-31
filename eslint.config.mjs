@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copied unchanged from Animate UI, React Bits and Fancy Components.
+    "components/**",
+    "hooks/**",
   ]),
 ]);
 

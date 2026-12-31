@@ -1,26 +1,109 @@
 @import "tailwindcss";
 
+/*
+ * Three colours share the page:
+ *   main 60%       the page behind the hymn list
+ *   secondary 30%  oak: header, hymn board and instructions
+ *   accent 10%     ribbon red: search band, chosen hymns, current page, downloads
+ * The oak and card shades below only give the hymn board its depth.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+  --main: light-dark(#ffffff, #16110e);
+  --foreground: light-dark(#1f1713, #f3ece6);
+  --muted: light-dark(#66574d, #b8a79b);
+  --line: light-dark(#ddd3cb, #3d302a);
+  --focus: light-dark(#ad2230, #ffb3b3);
 }
 
 @theme inline {
-  --color-background: var(--background);
+  --color-main: var(--main);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-secondary: #6d4027;
+  --color-secondary-deep: #41230f;
+  --color-secondary-light: #96613f;
+  --color-accent: #ad2230;
+  --color-accent-deep: #8b1722;
+  --color-card: #fdfcf9;
+  --font-sans: var(--font-source-sans), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-besley), Rockwell, Georgia, serif;
 }
 
 body {
-  background: var(--background);
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  background: var(--main);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+kbd {
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: 4px;
+  padding: 0 6px;
+  font: inherit;
+}
+
+/* The hymn board: oak planks with a rail under each row of number cards. */
+.hymn-board {
+  border: 10px solid var(--color-secondary-deep);
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+      90deg,
+      transparent 0 58px,
+      rgb(0 0 0 / 0.13) 58px 59px,
+      transparent 59px 97px,
+      rgb(255 255 255 / 0.05) 97px 98px
+    ),
+    linear-gradient(170deg, var(--color-secondary-light), var(--color-secondary) 45%);
+  color: #fff;
+}
+
+.on-secondary {
+  background: var(--color-secondary-deep);
+  color: #fff;
+}
+
+.on-secondary :focus-visible,
+.on-accent :focus-visible,
+.hymn-board :focus-visible {
+  outline-color: #fff;
+}
+
+.board-row {
+  border-bottom: 5px solid var(--color-secondary-deep);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+/* React Bits sets a typewriter face; the board uses the book's own. */
+.number-cards.split-flap-text {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+}
+
+.number-cards .split-flap-text__char {
+  text-shadow: none;
+}
+
+/* A faint hinge, so the resting number stays easy to read. */
+.number-cards .split-flap-text__tile::before {
+  opacity: 0.3;
 }
